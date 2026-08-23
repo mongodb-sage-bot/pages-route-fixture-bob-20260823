@@ -2,6 +2,16 @@ name: Controlled Bob-only Pages route binding
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Run only the cross route, only Bob self, or both as a differential
+        required: true
+        default: differential
+        type: choice
+        options:
+          - cross_only
+          - self_only
+          - differential
 
 permissions:
   contents: read
@@ -33,6 +43,7 @@ jobs:
         uses: ./pages-route-probe-action
         with:
           artifact_id: ${{ steps.pages_artifact.outputs.artifact_id }}
+          mode: ${{ inputs.mode }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
 

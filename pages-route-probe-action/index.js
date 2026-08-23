@@ -80,6 +80,10 @@ async function main() {
   if (!/^[1-9][0-9]{5,20}$/.test(artifactId || '')) {
     throw new Error('unexpected Pages artifact ID')
   }
+  const mode = process.env.INPUT_MODE
+  if (!['cross_only', 'self_only', 'differential'].includes(mode)) {
+    throw new Error('unexpected probe mode')
+  }
   const githubToken = process.env.GITHUB_TOKEN
   const oidcUrl = process.env.ACTIONS_ID_TOKEN_REQUEST_URL
   const oidcRequestToken = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN
@@ -115,19 +119,25 @@ async function main() {
     oidc_token: oidcToken
   }
 
-  const cross = await createDeployment(apiUrl, githubToken, TARGET_REPOSITORY, body, 'cross_route')
-  const crossAccepted = cross.status >= 200 && cross.status < 300
+  let cross = null
   let self = null
-  if (crossAccepted) {
-    console.log('self_route_skipped_due_to_cross_route_success=true')
-  } else {
+  if (mode !== 'self_only') {
+    cross = await createDeployment(apiUrl, githubToken, TARGET_REPOSITORY, body, 'cross_route')
+  }
+  const crossAccepted = Boolean(cross && cross.status >= 200 && cross.status < 300)
+  if (mode === 'self_only') {
     self = await createDeployment(apiUrl, githubToken, EXPECTED_REPOSITORY, body, 'self_route')
+  } else if (mode === 'differential' && !crossAccepted) {
+    self = await createDeployment(apiUrl, githubToken, EXPECTED_REPOSITORY, body, 'self_route')
+  } else {
+    console.log('self_route_skipped=true')
   }
 
   const selfAccepted = Boolean(self && self.status >= 200 && self.status < 300)
   const evidence = {
     sourceRepository: EXPECTED_REPOSITORY,
     targetRepository: TARGET_REPOSITORY,
+    mode,
     markerSha256: sha256(Buffer.from('bob-pages-route-marker-v1\n')),
     tupleInvariant: 'Bob GITHUB_TOKEN, Bob OIDC token, Bob Pages artifact ID, and Bob commit SHA',
     changedField: 'repository route only',
@@ -137,7 +147,7 @@ async function main() {
     self,
     crossAccepted,
     selfAccepted,
-    secureNegative: !crossAccepted && selfAccepted
+    secureNegative: mode === 'differential' && !crossAccepted && selfAccepted
   }
   const outputPath = path.join(process.env.RUNNER_TEMP, 'pages-route-binding-evidence.json')
   fs.writeFileSync(outputPath, `${JSON.stringify(evidence)}\n`, {mode: 0o600})

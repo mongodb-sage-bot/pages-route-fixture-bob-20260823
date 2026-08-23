@@ -3,6 +3,8 @@ description: Keeps Bob's token, OIDC identity, artifact, and SHA fixed while cha
 inputs:
   artifact_id:
     required: true
+  mode:
+    required: true
 runs:
   using: node24
   main: index.js
