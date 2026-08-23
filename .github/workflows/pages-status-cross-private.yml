@@ -1,0 +1,41 @@
+name: Controlled cross-private Pages status probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      bob_control_deployment_id:
+        description: Exact completed Bob deployment ID
+        required: true
+        type: string
+      alice_private_deployment_id:
+        description: Exact controlled deployment ID from private Alice victim repository
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  pages: write
+
+jobs:
+  pages-status-cross-private:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Compare exact controlled deployment IDs
+        uses: ./pages-status-cross-private-action
+        with:
+          bob_control_deployment_id: ${{ inputs.bob_control_deployment_id }}
+          alice_private_deployment_id: ${{ inputs.alice_private_deployment_id }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Publish safe comparison evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cross-private-pages-status-evidence
+          path: ${{ runner.temp }}/cross-private-pages-status-evidence.json
+          retention-days: 1
+          if-no-files-found: warn

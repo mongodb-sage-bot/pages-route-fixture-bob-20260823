@@ -1,0 +1,10 @@
+name: Controlled cross-private Pages status probe
+description: Compares Bob self, fabricated, and exact private Alice deployment IDs under Bob's authorized route
+inputs:
+  bob_control_deployment_id:
+    required: true
+  alice_private_deployment_id:
+    required: true
+runs:
+  using: node24
+  main: index.js
