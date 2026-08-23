@@ -1,0 +1,46 @@
+name: Controlled Bob-only Pages route binding
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  pages-route-binding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Create controlled Bob Pages marker
+        shell: bash
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/bob-pages-route-site"
+          printf '%s\n' 'bob-pages-route-marker-v1' > "$RUNNER_TEMP/bob-pages-route-site/index.html"
+
+      - name: Upload exact Bob Pages artifact
+        id: pages_artifact
+        uses: actions/upload-pages-artifact@98ef48e41587a300b82de4cf298aa98b57b2faae
+        with:
+          path: ${{ runner.temp }}/bob-pages-route-site
+
+      - name: Change only repository route, then run Bob self control
+        uses: ./pages-route-probe-action
+        with:
+          artifact_id: ${{ steps.pages_artifact.outputs.artifact_id }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Publish safe comparison evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: pages-route-binding-evidence
+          path: ${{ runner.temp }}/pages-route-binding-evidence.json
+          retention-days: 1
+          if-no-files-found: warn

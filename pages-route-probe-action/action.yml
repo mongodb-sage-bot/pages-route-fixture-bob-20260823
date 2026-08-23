@@ -1,0 +1,8 @@
+name: Controlled Pages route-binding probe
+description: Keeps Bob's token, OIDC identity, artifact, and SHA fixed while changing only the target repository route
+inputs:
+  artifact_id:
+    required: true
+runs:
+  using: node24
+  main: index.js
